@@ -18,7 +18,7 @@ def tokenize_prompt_and_output(
 ) -> dict[str, torch.Tensor]:
     batch_size = len(prompt_strs)
     prompt_and_output_lens: list[int] = []
-    torch.set_default_device("mps")
+    # torch.set_default_device("mps")
     toks = []
     prompt_lens = []
     for prompt_str, output_str in zip(prompt_strs, output_strs):
