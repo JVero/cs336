@@ -18,7 +18,7 @@ def tokenize_prompt_and_output(
 ) -> dict[str, torch.Tensor]:
     batch_size = len(prompt_strs)
     prompt_and_output_lens: list[int] = []
-
+    torch.set_default_device("mps")
     toks = []
     prompt_lens = []
     for prompt_str, output_str in zip(prompt_strs, output_strs):
@@ -29,9 +29,9 @@ def tokenize_prompt_and_output(
         toks.append(prompt)
         prompt_and_output_lens.append(len(prompt))
     output = {}
-    output["input_ids"] = torch.zeros(batch_size, max(prompt_and_output_lens))    
-    output["labels"] = torch.zeros(batch_size, max(prompt_and_output_lens))
-    output["response_mask"] = torch.zeros(batch_size, max(prompt_and_output_lens))    
+    output["input_ids"] = torch.zeros(batch_size, max(prompt_and_output_lens), dtype=torch.long)    
+    output["labels"] = torch.zeros(batch_size, max(prompt_and_output_lens), dtype=torch.long)
+    output["response_mask"] = torch.zeros(batch_size, max(prompt_and_output_lens), dtype=torch.long)    
     for i, tokens in enumerate(toks):
         output["input_ids"][i, :prompt_and_output_lens[i]] = torch.Tensor(tokens)
         output["labels"][i, :prompt_and_output_lens[i]] = torch.Tensor(tokens)
@@ -40,9 +40,3 @@ def tokenize_prompt_and_output(
     output["labels"] = output["labels"][:, 1:]
     output["response_mask"] = output["response_mask"][:, 1:]
     return output
-
-if __name__ == "__main__":
-    output_dir = "."
-    model, tokenizer = get_model_and_tokenizer("allenai/OLMo-2-0425-1B", "mps")
-    model.save_pretrained(save_directory=output_dir)
-    tokenizer.save_pretrained(save_directory=output_dir)
