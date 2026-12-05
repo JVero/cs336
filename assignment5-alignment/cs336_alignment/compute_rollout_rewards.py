@@ -20,14 +20,69 @@ def compute_rollout_rewards(
     return (raw_rewards, dict(metadata))
 
 def compute_group_normalized_rewards_grpo(
-    raw_rewards: torch.Tensor,
-    group_size: int,
+    raw_rewards: torch.Tensor, # flat tensor with 
+    group_size: int, 
     baseline: Literal["mean", "none"] = "mean",
     advantage_eps: float = 1e-6,
     advantage_normalizer: Literal["std", "none", "mean"] = "std"
 ) -> tuple[torch.Tensor, dict[str, float]] :
-    
-    advantages = torch.zeros_like(raw_rewards)
-    metadata = defaultdict(float)
 
-    return advantages, metadata
+    # if advantage_normalizer not in ["std", "mean"]: raise NotImplementedError()
+    reshaped_rewards = raw_rewards.reshape((group_size, -1))
+    match baseline:
+        case "mean":
+            baseline_value = reshaped_rewards.mean(1)
+        case "none":
+            baseline_value = 0
+        case _:
+            raise NotImplementedError(f"{baseline} not supported")
+        
+    match advantage_normalizer:
+        case "mean":
+            k = reshaped_rewards.mean(1)
+        case "std":
+            k = reshaped_rewards.std(1)
+        case "none":
+            k = 0
+        case _:
+            raise NotImplementedError(f"{advantage_normalizer} not supported")
+        
+    reshaped_rewards = (reshaped_rewards - baseline_value)/(advantage_eps + k)
+    advantages = reshaped_rewards.reshape((-1))
+    metadata = defaultdict(float) # empty until I need it for something
+
+    return (advantages, metadata)
+
+def compute_policy_gradient_loss(
+    raw_rewards_or_advantages: torch.Tensor,
+    policy_log_probs: torch.Tensor,
+    importance_reweighting_method: Literal["none", "noclip", "grpo", "gspo"] ="none", # skip
+    old_log_probs: torch.Tensor | None = None, # skip
+    cliprange: float | None = None, # skip
+    response_mask: torch.Tensor | None = None,
+) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
+    match importance_reweighting_method:
+        case "none":
+            pass
+        case _:
+            raise NotImplementedError(f"{importance_reweighting_method}")
+    prod = - (raw_rewards_or_advantages.reshape((-1, 1)) * policy_log_probs)
+    return (prod, {})
+
+def aggregate_loss_across_microbatch(
+    per_token_policy_gradient_loss: torch.Tensor,
+    mask: torch.Tensor,
+    loss_normalization: Literal["sequence","constant"] ="sequence",
+    normalization_constant: int | None = None,
+) -> torch.Tensor:
+
+    masked_loss = per_token_policy_gradient_loss * mask
+    
+    match loss_normalization:
+        case "sequence":
+            return ((masked_loss.sum(1) / mask.sum(1)).sum() / mask.shape[0])
+        case "constant":
+            assert isinstance(normalization_constant, int)
+            return (masked_loss / normalization_constant).sum() 
+        case _:
+            raise NotImplementedError(f"{loss_normalization} not yet supported")
