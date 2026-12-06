@@ -12,7 +12,7 @@ from cs336_alignment.tokenize_prompt_and_output import tokenize_prompt_and_outpu
 from cs336_alignment.get_response_log_probs import get_response_log_probs
 from cs336_alignment.compute_rollout_rewards import compute_rollout_rewards, compute_group_normalized_rewards_grpo, \
     compute_policy_gradient_loss, aggregate_loss_across_microbatch
-
+from cs336_alignment.grpo_impl import grpo_train_step
 def run_tokenize_prompt_and_output(
     prompt_strs: list[str],
     output_strs: list[str],
@@ -323,7 +323,9 @@ def run_grpo_train_step(
                 Dict with metadata from the underlying loss call, gradient norm
                 before clipping, and any other statistics you might want to log.
     """
-    raise NotImplementedError
+    return grpo_train_step(model, tokenizer, optimizer, gradient_accumulation_steps, max_grad_norm, reward_fn, repeated_prompts, \
+        rollout_responses, repeated_ground_truths, group_size, baseline, advantage_eps, advantage_normalizer, \
+        importance_reweighting_method, old_log_probs, cliprange, loss_normalization, normalization_constant)
 
 
 """

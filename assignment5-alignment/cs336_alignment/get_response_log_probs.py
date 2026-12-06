@@ -10,13 +10,10 @@ def get_response_log_probs(
     output = {}
     logits = model(input_ids).logits
     labels = labels.unsqueeze(-1)
-    print(labels.shape, logits.shape)
     lp = torch.log_softmax(logits, dim=-1)
     output["log_probs"] = torch.gather(lp, 2, labels).squeeze(-1)
-    print(output["log_probs"].shape)
     if return_token_entropy:
         probs = torch.softmax(logits, dim=-1)
-        print(probs.shape, "probs")
         output["token_entropy"] = - torch.sum(probs * lp, dim=-1)
     return output
 
