@@ -24,9 +24,8 @@ def compute_group_normalized_rewards_grpo(
     group_size: int, 
     baseline: Literal["mean", "none"] = "mean",
     advantage_eps: float = 1e-6,
-    advantage_normalizer: Literal["std", "none", "mean"] = "std"
+    advantage_normalizer: Literal["std", "none", "mean"] = "std",
 ) -> tuple[torch.Tensor, dict[str, float]] :
-
     # if advantage_normalizer not in ["std", "mean"]: raise NotImplementedError()
     reshaped_rewards = raw_rewards.reshape((-1, group_size)) # (num_groups, group_size)
     match baseline:
@@ -48,7 +47,6 @@ def compute_group_normalized_rewards_grpo(
     reshaped_rewards = (reshaped_rewards - baseline_value)/(advantage_eps + k)
     advantages = reshaped_rewards.reshape((-1))
     metadata = defaultdict(float) # empty until I need it for something
-
     return (advantages, metadata)
 
 def compute_policy_gradient_loss(
@@ -82,7 +80,7 @@ def aggregate_loss_across_microbatch(
     
     match loss_normalization:
         case "sequence":
-            return ((masked_loss.sum(1) / mask.sum(1)).sum() / mask.shape[0])
+            return ((masked_loss.sum(1) / mask.sum(1).clamp(min=1)).sum() / mask.shape[0])
         case "constant":
             assert isinstance(normalization_constant, int)
             return (masked_loss / normalization_constant).sum() 

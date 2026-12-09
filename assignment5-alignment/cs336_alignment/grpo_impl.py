@@ -48,7 +48,7 @@ def grpo_train_step(
         mask, toks, labels = [output[k].to(device) for k in ["response_mask", "input_ids", "labels"]]
         rewards, metadata = compute_rollout_rewards(reward_fn, responses_microbatch, labels_microbatch)
         r, _ = compute_group_normalized_rewards_grpo(rewards, group_size, baseline, advantage_eps, advantage_normalizer)
-        
+        r = r.to(device=device)
         # log pi 
         response = get_response_log_probs(model, toks, labels, True)
         log_probs = response["log_probs"]
@@ -70,6 +70,7 @@ def grpo_train_step(
     stats["TrainReward"] = (total_rewards / gradient_accumulation_steps, total_format_reward / gradient_accumulation_steps)
     # total_responses is length of the longest response so guaranteed no zeros in denominator
     stats["TokenEntropy"] = total_entropy / total_responses
+    stats["entropy"] = total_entropy.sum() / total_responses.sum()
     if max_grad_norm:
         torch.nn.utils.clip_grad_norm_(model.parameters(), max_grad_norm)
     optimizer.step()
