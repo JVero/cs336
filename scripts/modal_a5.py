@@ -8,9 +8,12 @@ Launch (from the workspace root):
     modal run scripts/modal_a5.py --script scripts/model_interface.py
     modal run scripts/modal_a5.py --script scripts/prompting_baselines.py --fetch results/baselines.jsonl
     modal run scripts/modal_a5.py --pytest "tests/test_grpo.py -x"
-    modal run scripts/modal_a5.py --script scripts/grpo.py --gpu B200:2 --timeout 7200
+    A5_GPU=L40S:2 A5_TIMEOUT=1800 modal run scripts/modal_a5.py --script cs336_alignment/grpo_training.py --args "--seed 0"
 
-Default GPU is A10G (24 GB, about $1.10/h). OLMo-2-0425-1B in bf16 plus a vLLM KV cache fits.
+GPU and timeout come from the A5_GPU and A5_TIMEOUT environment variables (default A10G, 900 s).
+They must be set at import time: Modal 1.4 dropped Function.with_options, and Cls.with_options
+did not change the GPU the dashboard showed (2026-12-08), so per-launch flags cannot do it.
+A10G (24 GB, about $1.10/h) fits inference only; GRPO training needs two GPUs, e.g. L40S:2.
 
 vLLM note: VLLMServer in cs336_alignment/vllm_utils.py defaults to gpu=1, the second GPU,
 because the RL loop trains on GPU 0. On a single-GPU container pass gpu=0, or vLLM will
@@ -22,6 +25,7 @@ so the model weights download once, not every launch. The wandb secret is attach
 wandb.init works if a script calls it.
 """
 
+import os
 import pathlib
 import shlex
 import subprocess
@@ -55,10 +59,14 @@ image = (
 )
 
 
+GPU = os.environ.get("A5_GPU", "A10G")
+TIMEOUT = int(os.environ.get("A5_TIMEOUT", "900"))
+
+
 @app.function(
     image=image,
-    gpu="A10G",
-    timeout=900,
+    gpu=GPU,
+    timeout=TIMEOUT,
     volumes={HF_CACHE: hf_volume},
     secrets=[modal.Secret.from_name("wandb")],
 )
@@ -72,14 +80,15 @@ def run(cmd: list[str], fetch: str = "") -> tuple[int, bytes | None]:
 
 
 @app.local_entrypoint()
-def main(pytest: str = "", script: str = "", args: str = "", gpu: str = "A10G", fetch: str = "", timeout: int = 900) -> None:
+def main(pytest: str = "", script: str = "", args: str = "", fetch: str = "") -> None:
     if not pytest and not script:
         raise ValueError("Pass --pytest or --script, e.g. --script scripts/model_interface.py")
     if script:
         cmd = ["python", script, *shlex.split(args)]
     else:
         cmd = ["python", "-m", "pytest", *shlex.split(pytest)]
-    code, data = run.with_options(gpu=gpu, timeout=timeout).remote(cmd, fetch)
+    print(f"GPU {GPU}, timeout {TIMEOUT} s")
+    code, data = run.remote(cmd, fetch)
     if fetch:
         if data is None:
             print(f"--fetch: {fetch} was not written on the remote")
