@@ -45,7 +45,7 @@ def run_grpo(model_name, prompt_file, train_path, val_path, train_params, samp_p
     torch.random.manual_seed(seed)
     random.seed(seed)
     wandb.init(project=f"assignment5", name=f"grpo_rollout_{seed}_{int(time.time())}", config=train_params | samp_params)
-    trained_policy = transformers.AutoModelForCausalLM.from_pretrained(model_name, device_map=training_device)
+    trained_policy = transformers.AutoModelForCausalLM.from_pretrained(model_name, device_map=training_device, torch_dtype=torch.bfloat16,attn_implementation="eager" if training_device in ['cpu', 'mps'] else "flash_attention_2",)
     tokenizer = transformers.AutoTokenizer.from_pretrained(model_name)
     p: Path = Path("cs336_alignment/prompts/") / prompt_file
     if not p.exists():
@@ -82,11 +82,12 @@ def run_grpo(model_name, prompt_file, train_path, val_path, train_params, samp_p
         if i % 10 == 0: # validation step
             # Generate the score
             rollouts = vllm_model.generate_completions(Xv, samp_params | {"n": 1})
+            wandb.log({"val/average_response_length": sum([len(ro.token_ids) for ro in rollouts]) / len(rollouts)}, step=i)
             rollouts = [ro.text for ro in rollouts]
             # val_metadata = {"val/" + k: v for k, v in metadata.items()}
             rollouts, val_metadata = compute_rollout_rewards(reward_fn[prompt_file], rollouts, Yv)
             val_metadata = {"val/"+k: float(v) for k, v in val_metadata.items()}
-                
+                   
         x = [prompt.format(question=xi) for xi in X[samples_per_rollout*i:samples_per_rollout*i+samples_per_rollout]]
         x_repeated = [xi for xi in x for _ in range(train_params["group_size"])]
         y = Y[samples_per_rollout*i:samples_per_rollout*i+samples_per_rollout]
@@ -95,8 +96,14 @@ def run_grpo(model_name, prompt_file, train_path, val_path, train_params, samp_p
         rollouts = vllm_model.generate_completions(x, samp_params)
         rollouts = [ro.text for ro in rollouts]
         # todo gradient stuff
+        
+        if i % 20 == 0: # save the rollout text
+            table = wandb.Table(columns=["step","rollout_number","question", "response", "ground_truth"]) 
+            for rollout_number, text in enumerate(rollouts):
+                table.add_data(i, rollout_number, x_repeated[rollout_number], text, y_repeated[rollout_number])
+            wandb.log({"train/rollouts": table}, step=i)
         loss, metadata = grpo_train_step(trained_policy, tokenizer, optimizer, train_params["grad_accumulation_steps"], train_params["max_grad_norm"], \
-           reward_fn[prompt_file], x_repeated, rollouts, y_repeated, train_params["group_size"])
+           reward_fn[prompt_file], x_repeated, rollouts, y_repeated, train_params["group_size"], advantage_eps=train_params["advantage_eps"], baseline=train_params["baseline"])
         reward_value, format_reward_value = metadata.pop("TrainReward") #type:ignore
         metadata["reward"] = reward_value
         metadata["reward_format"] = format_reward_value

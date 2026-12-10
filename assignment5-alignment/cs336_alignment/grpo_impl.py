@@ -65,7 +65,7 @@ def grpo_train_step(
         total_format_reward += metadata["format_reward"]
         
     stats = {}
-    stats["Loss"] = floss # full loss
+    # stats["Loss"] = floss # full loss
     stats["GradNorm"] = torch.nn.utils.get_total_norm([p.grad for p in model.parameters() if p.grad is not None], norm_type=2.0)
     stats["TrainReward"] = (total_rewards / gradient_accumulation_steps, total_format_reward / gradient_accumulation_steps)
     # total_responses is length of the longest response so guaranteed no zeros in denominator
