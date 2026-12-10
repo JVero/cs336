@@ -22,6 +22,7 @@ parser.add_argument("--train_path", default="data/gsm8k/train.jsonl")
 parser.add_argument("--val_path", default="data/gsm8k/test.jsonl")
 parser.add_argument("--optim", default="adamw", choices=["adamw"])
 parser.add_argument("--seed", type=int, required=True)
+parser.add_argument("--grouplabel")
 
 # Training hyperparameters
 parser.add_argument("--n_train_examples", default=6400, type=int)
@@ -44,7 +45,7 @@ parser.add_argument("--max_tokens", type=int, default=512)
 def run_grpo(model_name, prompt_file, train_path, val_path, train_params, samp_params, optim_type, seed):
     torch.random.manual_seed(seed)
     random.seed(seed)
-    wandb.init(project=f"assignment5", name=f"grpo_rollout_{seed}_{int(time.time())}", config=train_params | samp_params)
+    wandb.init(project=f"assignment5", name=f"grpo_rollout_{seed}_{int(time.time())}", config=train_params | samp_params, group=train_params["grouplabel"])
     trained_policy = transformers.AutoModelForCausalLM.from_pretrained(model_name, device_map=training_device, torch_dtype=torch.bfloat16,attn_implementation="eager" if training_device in ['cpu', 'mps'] else "flash_attention_2",)
     tokenizer = transformers.AutoTokenizer.from_pretrained(model_name)
     p: Path = Path("cs336_alignment/prompts/") / prompt_file
@@ -136,7 +137,8 @@ if __name__ == "__main__":
         "grad_accumulation_steps": args.grad_accumulation_steps,
         "max_grad_norm": args.max_grad_norm,
         "baseline": args.baseline,
-        "advantage_eps": args.advantage_eps
+        "advantage_eps": args.advantage_eps,
+        "grouplabel": args.grouplabel
     }
     samp_params = {
         "temperature": args.temp,
