@@ -144,7 +144,7 @@ Ticked when the tests pass or the written answer is in `notes/`.
 - [x] `aggregate_loss_across_microbatch_sequence` Aggregate loss across tokens and sequences (0.5 pts)
 - [x] `grpo_train_step_standard_on_policy` GRPO train step (5 pts)
 - [x] `grpo_experiments_standard_on_policy` Use GRPO to improve OLMo-2-0425-1B performance on GSM8K (2 B200 hrs) (10 pts)
-- [ ] `grpo_learning_rate` Tune the learning rate (4 B200 hrs) (3 pts)
+- [x] `grpo_learning_rate` Tune the learning rate (4 B200 hrs) (3 pts)
 - [ ] `grpo_prompt_ablation` Prompt ablation (4 B200 hrs) (3 pts)
 - [ ] `think_about_length_normalization` Think about length normalization (1 pt)
 - [ ] `compute_group_normalized_rewards_drgrpo` Dr. GRPO Group normalization (0.5 pts)
