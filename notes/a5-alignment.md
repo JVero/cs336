@@ -194,15 +194,89 @@ Use GRPO to improve OLMo-2-0425-1B performance on GSM8K (2 B200 hrs) (10 points)
 
 > (a) Write a script that runs the GRPO training loop given a model name, prompt, training set file path, validation set file path, sampling hyperparameters, and training hyperparameters. The loop repeats: sync weights with the vLLM server, produce training rollouts, take policy gradients on training batches, and periodically check performance on the validation set (while logging generations).
 > **Deliverable:** A script to run GRPO (standard, on-policy) on task GSM8K and model OLMo-2-0425-1B.
->
+
 > (b) Run the script for roughly 50 steps and confirm that you see validation rewards improving, along with sensible rollouts over time. (Reward starting near zero is normal.)
 > **Deliverable:** Evidence that convinced you that your script is correct (e.g. validation rewards improving each step, reasonable-looking rollouts).
->
+A5_GPU=B200:2 A5_TIMEOUT=3600 modal run scripts/modal_a5.py --script cs336_alignment/grpo_training.py --args "--seed 0 --num_rollout_steps 50"
+Figures are available in figures/seed1_run. Validation reward clearly improves from 0 to about 0.4, and validation format reward increases from 0.6 to 0.94. 1 example of a step 0 rollout and a step 40 rollout
+Step 0
+`A conversation between User and Assistant. The User asks a question, and the Assistant solves it. The Assistant first thinks about the reasoning process in the mind and then provides the User with the answer. The reasoning process is enclosed within <think> </think> and answer is enclosed within <answer> </answer> tags, respectively, i.e., <think> reasoning process here </think> <answer> answer here </answer>.
+User: Ahmed has 8 orange trees and four times as many apple trees in his orchard as Hassan. If Hassan has one apple tree and two orange trees, and they both have only apple and orange trees in their orchards, how many more trees are in Ahmed's orchard than in Hassan's?
+Assistant: <think>`
+ `I can divide the total number of trees into as many parts as the ratio between Hassan's and Ahmed's trees. </think> Hassan has 2 apple trees and 2 orange trees, so Ahmed has four times as many apple trees, which is just under four, and the ratio of orange trees to apple trees is 1 to 4. There are 3 parts in total, and Hassan has 2 of them, so Ahmed has 4+2=6 orange trees (since Hassan has only 2 orange trees). That gives us 4 apple trees and 6 orange trees, which is two more apple trees. </answer>`
+Step 40
+`A conversation between User and Assistant. The User asks a question, and the Assistant solves it. The Assistant first thinks about the reasoning process in the mind and then provides the User with the answer. The reasoning process is enclosed within <think> </think> and answer is enclosed within <answer> </answer> tags, respectively, i.e., <think> reasoning process here </think> <answer> answer here </answer>. User: A convenience store sold 100 bags of chips in a month. In the first week, 15 bags of chips were sold. In the second week, thrice as many bags of chips were sold. There was an equal number of chips sold in the third and fourth week. How many chips was each sold in the third and fourth week?
+Assistant: <think>`
+`In the first week, 15 bags of chips were sold. In the second week, since it's thrice the amount sold in the first week, that would be 15 * 3 = 45 bags. So, the total for the first two weeks is 15 + 45 = 60 bags. Since there were 100 bags of chips in total, that leaves 100 - 60 = 40 bags for the third and fourth weeks. As these are equally sold, each week would have 40 / 2 = 20 bags sold. </think> <answer> 20 </answer>`
+
+Much more coherent, and even better - Correct!
+
+
 > (c) Run with the provided hyperparameters, 4 random seeds, OLMo-2-0425-1B on GSM8K, zero-shot r1_zero prompt. Log and plot over time, noting variance between runs (mean/std or min/max): loss; gradient norm; token entropy; train rewards (total, format); val rewards (total, format); val average response length; anything else useful for debugging. Log rollouts periodically. Do the responses improve as a result of training?
 > **Deliverable:** A few sentences of commentary and a plot for each metric, describing how it changes over training and how much variance there is between runs.
+Training loss ended up relatively stable, which makes sense since it's not really something that's informing the run. Average response length is particularly interesting because it has pretty much no pattern besides hovering around 100 tokens, except around step 125 the variance shrinks, such that the CI goes from about a width of 190 down to a width of about 40, then afterwards never gets wider than about a width of 125 tokens in the CI. The mean of the gradnorm, interestingly, hovered around the value that the clip was set to, but was distinct from that as it was slightly above 1, and in the middle of the training, the gradnorms were extremely high variance compared to early and late steps. Training and validation format rewards both shared a common trajectory, where they quickly reach 0.9, then around step 120 they collapse to about 0.8 before partially recovering.
 > **Deliverable:** A few examples of the model rollouts before and after training.
-> **Deliverable:** A procedure that achieves a final validation accuracy of at least 25%, averaged across random seeds.
+Step 0
+A conversation between User and Assistant. The User asks a question, and the Assistant solves it. The Assistant first thinks about the reasoning process in the mind and then provides the User with the answer. The reasoning process is enclosed within <think> </think> and answer is enclosed within <answer> </answer> tags, respectively, i.e., <think> reasoning process here </think> <answer> answer here </answer>.
+User: Selina is selling some of her old clothes to a second-hand store. They will buy her pants for $5 each, her shorts for $3 each, and her shirts for $4 each. She sells 3 pairs of pants, 5 pairs of shorts, and some shirts. After she gets her money, she sees 2 shirts that she likes which cost $10 each and buys them. She leaves the store with $30. How many shirts did she sell to the store?
+Assistant: <think>
 
+ The store buys $5 each for the pants, shorts, and shirts that Selina is selling. To calculate the revenue from the pants, shorts, and shirts, we multiply the number of each by their respective prices:
+
+- P = 3 * $5 = $15
+- S = 5 * $3 = $15
+- Sh = X * $4 = $4X
+
+Total revenue from selling pants, shorts, and shirts: $15 + $15 + $4X = $30 (after getting money from buying the 2 new shirts)
+
+</think> To find X, set total revenue from pants, shorts, and shirts equal to revenue from the 2 new shirts:
+
+$15 + $15 + $4X = $30
+
+$30 = $30
+
+This doesn't give an exact value for X. Let's assume X is such a number where the equation holds true:
+
+$15 + $15 + $4X = $30
+
+If we solve for X, we get:
+
+$15 + $15 = $30 - $4X
+
+_$15 = $30 - $4X$
+
+-$4X = $15 - $15
+
+-$4X = $0
+
+X = $0 / -$4
+
+X = $0 / $4
+
+X = 0
+
+X is not calculated as X = 0, so we need to find the values of S and find out how many shirts were sold. Now, the remaining $15 from the $30 can be used to fully price the remaining 0 shirts at $4 each to satisfy the equation.
+
+</answer>
+
+
+Step 80
+A conversation between User and Assistant. The User asks a question, and the Assistant solves it. The Assistant first thinks about the reasoning process in the mind and then provides the User with the answer. The reasoning process is enclosed within <think> </think> and answer is enclosed within <answer> </answer> tags, respectively, i.e., <think> reasoning process here </think> <answer> answer here </answer>.
+User: Jack leaves his bathtub's faucet dripping at a rate of 40 ml/minute. Water evaporates from the bathtub at a rate of 200 ml/hour. If he leaves the water running for 9 hours, then dumps out 12 liters, how many milliliters of water are left in the bathtub?
+Assistant: <think>
+ 40 ml/minute * 60 minutes/hour + 200 ml/hour - 12 liters * 1000 ml/liter = 2520 ml - 12000 ml = -9900 ml </think> <answer> -9900 ml </answer>
+
+Step 180
+A conversation between User and Assistant. The User asks a question, and the Assistant solves it. The Assistant first thinks about the reasoning process in the mind and then provides the User with the answer. The reasoning process is enclosed within <think> </think> and answer is enclosed within <answer> </answer> tags, respectively, i.e., <think> reasoning process here </think> <answer> answer here </answer>.
+User: There are six chairs in each row in a church. If there are 20 rows of chairs in the church, and each chair holds five people, calculate the number of people who have to sit in the chairs for the church to be full.
+Assistant: <think>
+ 6 chairs per row * 20 rows = 120 chairs in total </think> <think> 120 chairs * 5 people per chair = 600 people </think> <think> 600 people </think> <answer> 600</answer>
+
+ Step 0 didn't even follow the format, step 80 followed the format with a nonsense answer, step 180 (in this example) gave a correct answer
+
+> **Deliverable:** A procedure that achieves a final validation accuracy of at least 25%, averaged across random seeds.
+`A5_GPU=B200:2 A5_TIMEOUT=2400 modal run scripts/modal_a5.py --script cs336_alignment/grpo_training.py --args "--seed N"   # N = 0..3`
+Note to future self: make sure the precision matches the spec! I originally implemented it as the default fp32, which disagreed with the spec, which said it needs to be bf16. That difference, plus a learning rate of 1e-5 made for a unique training scenario, where the fp32 run diverged because it was getting too much gradient. 3 of the 4 runs were very similar to each other, but seed 1 had a very different training dynamic, sustaining a much higher entropy to start before settling down (resuling in higher gradnorms afterwards). The plots are provided in figures/four_seed_run as the pngs. An interesting observation besides the entropy change is that the training and validation rewards were getting less noisy over time. The confidence intervals steadily decreased, faster than the actual reward climbed. The average validation accuracy was about 40%, clearing their 25% bar.
 
 
 ## grpo_learning_rate
